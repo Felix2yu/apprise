@@ -377,7 +377,7 @@ func diffSchemas(pythonSchemas, goSchemas []string) (missing, declared, extra []
 	}
 	extra = []string{}
 	for schema := range goSet {
-		if _, ok := pythonSet[schema]; !ok {
+		if _, ok := pythonSet[schema]; !ok && !notify.IsLocalSchema(schema) {
 			extra = append(extra, schema)
 		}
 	}

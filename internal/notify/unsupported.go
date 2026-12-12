@@ -15,6 +15,20 @@ var UnsupportedSchemas = map[string]struct{}{
 	"blink1": {},
 }
 
+// LocalSchemas are protocols this port adds beyond upstream Apprise. They have
+// no Python counterpart, so parity tests must skip them explicitly instead of
+// treating a missing upstream schema as drift.
+var LocalSchemas = map[string]struct{}{
+	"chuanyan":  {},
+	"chuanyans": {},
+}
+
+// IsLocalSchema reports whether a schema exists only in this Go port.
+func IsLocalSchema(schema string) bool {
+	_, ok := LocalSchemas[strings.ToLower(strings.TrimSpace(schema))]
+	return ok
+}
+
 // IsKnownGapSchema reports whether a schema is a known, accepted gap. The
 // name avoids IsUnsupportedSchema, which already answers a different
 // question: whether an error was an unsupported-schema error.

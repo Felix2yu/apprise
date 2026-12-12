@@ -86,8 +86,8 @@ func normalizeSchemaEntries(t *testing.T, raw any) map[string]any {
 }
 
 func TestSchemaDetailsParity(t *testing.T) {
-	python := normalizeSchemaDetails(t, dropKnownGapSchemas(loadPythonSchemaDetails(t)))
-	goDetails := normalizeSchemaDetails(t, loadGoSchemaDetails(t))
+	python := normalizeSchemaDetails(t, dropNonUpstreamSchemas(loadPythonSchemaDetails(t)))
+	goDetails := normalizeSchemaDetails(t, dropNonUpstreamSchemas(loadGoSchemaDetails(t)))
 
 	if !reflect.DeepEqual(python, goDetails) {
 		pythonJSON, _ := json.MarshalIndent(python, "", "  ")
@@ -96,10 +96,10 @@ func TestSchemaDetailsParity(t *testing.T) {
 	}
 }
 
-// dropKnownGapSchemas removes the entries for schemas this port declares it
-// does not implement, so the comparison is about drift rather than about a
-// gap that is already recorded.
-func dropKnownGapSchemas(details map[string]any) map[string]any {
+// dropNonUpstreamSchemas removes accepted gaps and Go-only protocols, so the
+// comparison is about drift against upstream rather than about entries that
+// have no counterpart there.
+func dropNonUpstreamSchemas(details map[string]any) map[string]any {
 	entries, ok := details["schemas"].([]any)
 	if !ok {
 		return details
@@ -112,7 +112,7 @@ func dropKnownGapSchemas(details map[string]any) map[string]any {
 			kept = append(kept, raw)
 			continue
 		}
-		if schemaEntryIsKnownGap(entry) {
+		if schemaEntryWithoutUpstream(entry) {
 			continue
 		}
 		kept = append(kept, raw)
@@ -127,7 +127,7 @@ func dropKnownGapSchemas(details map[string]any) map[string]any {
 	return out
 }
 
-func schemaEntryIsKnownGap(entry map[string]any) bool {
+func schemaEntryWithoutUpstream(entry map[string]any) bool {
 	for _, key := range []string{"protocols", "secure_protocols"} {
 		values, ok := entry[key].([]any)
 		if !ok {
@@ -135,7 +135,7 @@ func schemaEntryIsKnownGap(entry map[string]any) bool {
 		}
 		for _, raw := range values {
 			schema, ok := raw.(string)
-			if ok && notify.IsKnownGapSchema(schema) {
+			if ok && (notify.IsKnownGapSchema(schema) || notify.IsLocalSchema(schema)) {
 				return true
 			}
 		}

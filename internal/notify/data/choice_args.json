@@ -62,6 +62,38 @@
    ]
   }
  },
+ "chuanyan": {
+  "auth": {
+   "aliases": [],
+   "values": [
+    "basic",
+    "token"
+   ]
+  },
+  "mode": {
+   "aliases": [],
+   "values": [
+    "cloud",
+    "private"
+   ]
+  }
+ },
+ "chuanyans": {
+  "auth": {
+   "aliases": [],
+   "values": [
+    "basic",
+    "token"
+   ]
+  },
+  "mode": {
+   "aliases": [],
+   "values": [
+    "cloud",
+    "private"
+   ]
+  }
+ },
  "cliq": {
   "region": {
    "aliases": [],

@@ -6,19 +6,21 @@ import (
 )
 
 var coreSchemas = map[string]struct{}{
-	"apprise":  {},
-	"apprises": {},
-	"gotify":   {},
-	"gotifys":  {},
-	"ifttt":    {},
-	"json":     {},
-	"jsons":    {},
-	"ntfy":     {},
-	"ntfys":    {},
-	"form":     {},
-	"forms":    {},
-	"xml":      {},
-	"xmls":     {},
+	"apprise":   {},
+	"apprises":  {},
+	"chuanyan":  {},
+	"chuanyans": {},
+	"gotify":    {},
+	"gotifys":   {},
+	"ifttt":     {},
+	"json":      {},
+	"jsons":     {},
+	"ntfy":      {},
+	"ntfys":     {},
+	"form":      {},
+	"forms":     {},
+	"xml":       {},
+	"xmls":      {},
 }
 
 var supportedSchemas = initSupportedSchemas()

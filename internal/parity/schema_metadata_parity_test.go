@@ -109,9 +109,16 @@ func TestSchemaMetadataParity(t *testing.T) {
 		t.Fatalf("no supported schemas discovered")
 	}
 
-	pythonDetails := loadPythonSchemaDetails(t, schemas)
-
+	upstreamSchemas := make([]string, 0, len(schemas))
 	for _, schema := range schemas {
+		if !notify.IsLocalSchema(schema) {
+			upstreamSchemas = append(upstreamSchemas, schema)
+		}
+	}
+
+	pythonDetails := loadPythonSchemaDetails(t, upstreamSchemas)
+
+	for _, schema := range upstreamSchemas {
 		schema := strings.ToLower(schema)
 		t.Run(schema, func(t *testing.T) {
 			py, ok := pythonDetails[schema]

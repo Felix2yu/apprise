@@ -51,6 +51,8 @@ func TestAttachmentSupportIsImplemented(t *testing.T) {
 		"mailtos":    "mailto_attachment_parity_test.go",
 		"deltachat":  "deltachat_parity_test.go: TestDeltaChatSMTPParity",
 		"deltachats": "deltachat_parity_test.go: TestDeltaChatSMTPParity",
+		"chuanyan":   "chuanyan_test.go: TestChuanyanAttachmentRequests",
+		"chuanyans":  "chuanyan_test.go: TestChuanyanAttachmentRequests",
 	}
 
 	for schema, where := range elsewhere {

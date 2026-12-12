@@ -362,6 +362,8 @@ func TargetSchemaName(schema string) string {
 var targetBuilders = map[string]buildTargetFunc{
 	"amqp":          func(p *ParsedURL) (Sender, error) { return NewAMQPTarget(p) },
 	"amqps":         func(p *ParsedURL) (Sender, error) { return NewAMQPTarget(p) },
+	"chuanyan":      func(p *ParsedURL) (Sender, error) { return NewChuanyanTarget(p) },
+	"chuanyans":     func(p *ParsedURL) (Sender, error) { return NewChuanyanTarget(p) },
 	"cliq":          func(p *ParsedURL) (Sender, error) { return NewCliqTarget(p) },
 	"zcliq":         func(p *ParsedURL) (Sender, error) { return NewCliqTarget(p) },
 	"zohocliq":      func(p *ParsedURL) (Sender, error) { return NewCliqTarget(p) },

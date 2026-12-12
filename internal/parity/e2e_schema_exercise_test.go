@@ -56,7 +56,14 @@ func TestE2ERequestParitySchemaExercise(t *testing.T) {
 		t.Fatalf("no supported schemas discovered")
 	}
 
-	cases := loadSchemaExerciseCases(t, schemas)
+	upstreamSchemas := make([]string, 0, len(schemas))
+	for _, schema := range schemas {
+		if !notify.IsLocalSchema(schema) {
+			upstreamSchemas = append(upstreamSchemas, schema)
+		}
+	}
+
+	cases := loadSchemaExerciseCases(t, upstreamSchemas)
 	if len(cases) == 0 {
 		t.Fatalf("no schema exercise cases generated")
 	}
@@ -70,7 +77,7 @@ func TestE2ERequestParitySchemaExercise(t *testing.T) {
 		if !notify.SupportsSchema(schema) {
 			continue
 		}
-		if isNonHTTPSchema(schema) {
+		if isNonHTTPSchema(schema) || notify.IsLocalSchema(schema) {
 			continue
 		}
 		seen[schema]++
@@ -137,7 +144,7 @@ func TestE2ERequestParitySchemaExercise(t *testing.T) {
 	}
 
 	for _, schema := range schemas {
-		if isNonHTTPSchema(strings.ToLower(schema)) {
+		if isNonHTTPSchema(strings.ToLower(schema)) || notify.IsLocalSchema(schema) {
 			continue
 		}
 		if seen[strings.ToLower(schema)] == 0 {

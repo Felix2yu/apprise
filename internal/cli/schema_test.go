@@ -113,7 +113,7 @@ func schemaEntryIsKnownGap(entry map[string]any) bool {
 			continue
 		}
 		for _, raw := range values {
-			if schema, ok := raw.(string); ok && notify.IsKnownGapSchema(schema) {
+			if schema, ok := raw.(string); ok && (notify.IsKnownGapSchema(schema) || notify.IsLocalSchema(schema)) {
 				return true
 			}
 		}

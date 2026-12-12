@@ -26,7 +26,7 @@ func TestProviderManifestsCoverSupportedSchemas(t *testing.T) {
 
 	missing := []string{}
 	for _, schema := range notify.SupportedSchemas() {
-		if isNonHTTPSchema(schema) {
+		if isNonHTTPSchema(schema) || notify.IsLocalSchema(schema) {
 			continue
 		}
 		if _, ok := schemaToProvider[schema]; !ok {

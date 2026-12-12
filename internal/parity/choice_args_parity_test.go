@@ -62,7 +62,7 @@ func TestChoiceArgTableCurrent(t *testing.T) {
 	// Only the rejecting arguments are enforced, so only they are recorded.
 	fresh := map[string]map[string]bool{}
 	for _, p := range probed {
-		if !p.RejectsInvalid {
+		if !p.RejectsInvalid || notify.IsLocalSchema(p.Schema) {
 			continue
 		}
 		if fresh[p.Schema] == nil {
@@ -82,6 +82,9 @@ func TestChoiceArgTableCurrent(t *testing.T) {
 		}
 	}
 	for schema, args := range table {
+		if notify.IsLocalSchema(schema) {
+			continue
+		}
 		for arg := range args {
 			if !fresh[schema][arg] {
 				extra = append(extra, schema+"."+arg)
