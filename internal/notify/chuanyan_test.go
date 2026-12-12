@@ -38,29 +38,36 @@ func captureOne(t *testing.T, target notify.Sender, rawURL string) notify.Reques
 	return specs[0]
 }
 
-func TestChuanyanCloudRequest(t *testing.T) {
-	spec := captureOne(t,
-		newChuanyanTarget(t, "chuanyan://topic?image=no"),
-		"chuanyan://topic?image=no")
+func TestChuanyanRequiresTopic(t *testing.T) {
+	// No public instance: a URL without a path must fail instead of falling
+	// back to some default host.
+	parsed, err := notify.ParseURL("chuanyan://topic")
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
+	}
+	if _, err := notify.NewTarget(parsed); err == nil {
+		t.Fatal("topic-less URL was accepted")
+	}
+}
 
-	if spec.Method != "POST" || spec.URL != "https://ntfy.sh/" {
-		t.Fatalf("unexpected request line: %s %s", spec.Method, spec.URL)
+func TestChuanyanRejectsCloudMode(t *testing.T) {
+	parsed, err := notify.ParseURL("chuanyan://notify.example.com/room?mode=cloud")
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
 	}
-	if spec.Headers["Content-Type"] != "application/json" {
-		t.Fatalf("content-type = %q", spec.Headers["Content-Type"])
+	if _, err := notify.NewTarget(parsed); err == nil {
+		t.Fatal("cloud mode was accepted")
 	}
-	if spec.Headers["Authorization"] != "" || spec.Headers["X-Icon"] != "" {
-		t.Fatalf("cloud request carried credentials or an icon: %#v", spec.Headers)
-	}
+}
 
-	var body map[string]string
-	if err := json.Unmarshal([]byte(spec.Body), &body); err != nil {
-		t.Fatalf("decode body %q: %v", spec.Body, err)
+func TestChuanyanIconDefaultOff(t *testing.T) {
+	rawURL := "chuanyan://notify.example.com/room"
+	spec := captureOne(t, newChuanyanTarget(t, rawURL), rawURL)
+	if spec.Headers["X-Icon"] != "" {
+		t.Fatalf("default request carried X-Icon: %q", spec.Headers["X-Icon"])
 	}
-	for key, want := range map[string]string{"topic": "topic", "title": "title", "message": "body"} {
-		if body[key] != want {
-			t.Errorf("body[%s] = %q, want %q", key, body[key], want)
-		}
+	if spec.Headers["Authorization"] != "" {
+		t.Fatalf("unauthenticated request carried credentials: %q", spec.Headers["Authorization"])
 	}
 }
 
@@ -100,7 +107,7 @@ func TestChuanyanTokenAuth(t *testing.T) {
 }
 
 func TestChuanyanAttachmentRequests(t *testing.T) {
-	target := newChuanyanTarget(t, "chuanyan://topic?image=no")
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/topic?image=no")
 	attachments := []notify.Attachment{
 		{Name: "first.txt", MIMEType: "text/plain", Data: []byte("first bytes")},
 		{Name: "second.txt", MIMEType: "text/plain", Data: []byte("second bytes")},
@@ -143,7 +150,7 @@ func TestChuanyanAttachmentRequests(t *testing.T) {
 }
 
 func TestChuanyanRejectsInvalidChoice(t *testing.T) {
-	parsed, err := notify.ParseURL("chuanyan://topic?mode=bogus")
+	parsed, err := notify.ParseURL("chuanyan://notify.example.com/room?mode=bogus")
 	if err != nil {
 		t.Fatalf("parse url: %v", err)
 	}
@@ -160,6 +167,71 @@ func TestChuanyanSchemaRegistration(t *testing.T) {
 		entry, ok := notify.SchemaEntryForSchema(schema)
 		if !ok || entry["service_name"] != "chuanyan" {
 			t.Errorf("%s has no chuanyan schema entry: %#v", schema, entry)
+		}
+	}
+}
+
+func TestChuanyanMultiTopic(t *testing.T) {
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second?image=no")
+
+	specs := testutil.CaptureGoRequests(t, func() error {
+		return target.Send("body", "title", notify.NotifyInfo)
+	})
+	if len(specs) != 2 {
+		t.Fatalf("want one request per topic, got %d", len(specs))
+	}
+
+	topics := make([]string, 0, len(specs))
+	for _, spec := range specs {
+		var body map[string]string
+		if err := json.Unmarshal([]byte(spec.Body), &body); err != nil {
+			t.Fatalf("decode body %q: %v", spec.Body, err)
+		}
+		topics = append(topics, body["topic"])
+	}
+	if topics[0] != "first" || topics[1] != "second" {
+		t.Fatalf("topics = %v, want [first second]", topics)
+	}
+}
+
+func TestChuanyanMultiTopicAttachments(t *testing.T) {
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second?image=no")
+	attachments := []notify.Attachment{
+		{Name: "a.txt", MIMEType: "text/plain", Data: []byte("bytes")},
+	}
+
+	specs := testutil.CaptureGoRequests(t, func() error {
+		return notify.DispatchSend(target, "body", "title", notify.NotifyInfo, attachments)
+	})
+	if len(specs) != 2 {
+		t.Fatalf("want one request per topic, got %d", len(specs))
+	}
+
+	for index, wantPath := range []string{"/first", "/second"} {
+		parsed, err := url.Parse(specs[index].URL)
+		if err != nil {
+			t.Fatalf("parse URL %q: %v", specs[index].URL, err)
+		}
+		if parsed.Path != wantPath {
+			t.Errorf("path[%d] = %q, want %q", index, parsed.Path, wantPath)
+		}
+		if parsed.Query().Get("title") != "title" || parsed.Query().Get("message") != "body" {
+			t.Errorf("topic %s lost its message metadata: %s", wantPath, parsed.RawQuery)
+		}
+	}
+}
+
+func TestChuanyanRejectsUnsupportedOptions(t *testing.T) {
+	for _, rawURL := range []string{
+		"chuanyan://notify.example.com/room?delay=30m",
+		"chuanyan://notify.example.com/room?email=alerts@example.com",
+	} {
+		parsed, err := notify.ParseURL(rawURL)
+		if err != nil {
+			t.Fatalf("parse %s: %v", rawURL, err)
+		}
+		if _, err := notify.NewTarget(parsed); err == nil {
+			t.Fatalf("%s was accepted, want an explicit error", rawURL)
 		}
 	}
 }
