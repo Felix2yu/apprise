@@ -42,13 +42,6 @@ func init() {
 					"type":     "choice:string",
 					"values":   []any{"basic", "token"},
 				},
-				"avatar_url": map[string]any{
-					"map_to":   "avatar_url",
-					"name":     "Avatar URL",
-					"private":  false,
-					"required": false,
-					"type":     "string",
-				},
 				"click": map[string]any{
 					"map_to":   "click",
 					"name":     "Click",
@@ -88,14 +81,6 @@ func init() {
 					"supported": []any{"text"},
 					"type":      "choice:string",
 					"values":    []any{"html", "markdown", "text"},
-				},
-				"image": map[string]any{
-					"default":  false,
-					"map_to":   "include_image",
-					"name":     "Include Image",
-					"private":  false,
-					"required": false,
-					"type":     "bool",
 				},
 				"optional": map[string]any{
 					"default":  false,

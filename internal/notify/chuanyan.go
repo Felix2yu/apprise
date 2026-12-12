@@ -13,8 +13,6 @@ type ChuanyanTarget struct {
 	deliveryTracker
 	target       *ParsedURL
 	topics       []string
-	includeImage bool
-	avatarURL    string
 	authType     string
 	user         string
 	password     string
@@ -41,13 +39,6 @@ func NewChuanyanTarget(target *ParsedURL) (*ChuanyanTarget, error) {
 	}
 	if !isValidHostname(strings.TrimSpace(target.Host)) {
 		return nil, fmt.Errorf("invalid hostname %q for a chuanyan server", target.Host)
-	}
-
-	// The server never renders icons, and the default Apprise asset is a remote
-	// URL. Default off so messages do not carry an unused external reference.
-	includeImage := false
-	if rawImage, ok := target.Query["image"]; ok {
-		includeImage = parseBool(rawImage, false)
 	}
 
 	user := strings.TrimSpace(target.User)
@@ -86,8 +77,6 @@ func NewChuanyanTarget(target *ParsedURL) (*ChuanyanTarget, error) {
 	return &ChuanyanTarget{
 		target:       target,
 		topics:       topics,
-		includeImage: includeImage,
-		avatarURL:    strings.TrimSpace(target.Query["avatar_url"]),
 		authType:     authType,
 		user:         user,
 		password:     password,
@@ -174,13 +163,6 @@ func (n *ChuanyanTarget) buildRequest(topic, body, title string, notifyType Noti
 	}
 
 	_ = notifyType
-	if n.includeImage {
-		icon := n.avatarURL
-		if icon == "" {
-			icon = appriseImageURL(notifyType, "256x256")
-		}
-		headers["X-Icon"] = icon
-	}
 	if n.notifyFormat == "markdown" {
 		headers["X-Markdown"] = "yes"
 	}
