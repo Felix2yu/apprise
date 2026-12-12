@@ -60,11 +60,12 @@ func TestChuanyanRejectsCloudMode(t *testing.T) {
 	}
 }
 
-func TestChuanyanIconDefaultOff(t *testing.T) {
-	rawURL := "chuanyan://notify.example.com/room"
+func TestChuanyanNeverSendsIcon(t *testing.T) {
+	// image 参数已从 chuanyan 移除；即使显式传入也不应产生外链头。
+	rawURL := "chuanyan://notify.example.com/room?image=yes&avatar_url=https://example.com/i.png"
 	spec := captureOne(t, newChuanyanTarget(t, rawURL), rawURL)
 	if spec.Headers["X-Icon"] != "" {
-		t.Fatalf("default request carried X-Icon: %q", spec.Headers["X-Icon"])
+		t.Fatalf("chuanyan must never send X-Icon: %q", spec.Headers["X-Icon"])
 	}
 	if spec.Headers["Authorization"] != "" {
 		t.Fatalf("unauthenticated request carried credentials: %q", spec.Headers["Authorization"])
@@ -72,7 +73,7 @@ func TestChuanyanIconDefaultOff(t *testing.T) {
 }
 
 func TestChuanyanPrivateRequest(t *testing.T) {
-	rawURL := "chuanyans://alice:secret@notify.example.com:8443/room?image=no&format=markdown&priority=high&xtags=one,two&actions=view,https://example.com"
+	rawURL := "chuanyans://alice:secret@notify.example.com:8443/room?format=markdown&priority=high&xtags=one,two&actions=view,https://example.com"
 	spec := captureOne(t, newChuanyanTarget(t, rawURL), rawURL)
 
 	if spec.URL != "https://notify.example.com:8443/" {
@@ -93,12 +94,12 @@ func TestChuanyanPrivateRequest(t *testing.T) {
 		}
 	}
 	if spec.Headers["X-Icon"] != "" {
-		t.Errorf("image=no still sent X-Icon: %q", spec.Headers["X-Icon"])
+		t.Errorf("chuanyan must never send X-Icon: %q", spec.Headers["X-Icon"])
 	}
 }
 
 func TestChuanyanTokenAuth(t *testing.T) {
-	rawURL := "chuanyan://notify.example.com/room?image=no&token=abc123"
+	rawURL := "chuanyan://notify.example.com/room?token=abc123"
 	spec := captureOne(t, newChuanyanTarget(t, rawURL), rawURL)
 
 	if got := spec.Headers["Authorization"]; got != "Bearer abc123" {
@@ -107,7 +108,7 @@ func TestChuanyanTokenAuth(t *testing.T) {
 }
 
 func TestChuanyanAttachmentRequests(t *testing.T) {
-	target := newChuanyanTarget(t, "chuanyan://notify.example.com/topic?image=no")
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/topic")
 	attachments := []notify.Attachment{
 		{Name: "first.txt", MIMEType: "text/plain", Data: []byte("first bytes")},
 		{Name: "second.txt", MIMEType: "text/plain", Data: []byte("second bytes")},
@@ -172,7 +173,7 @@ func TestChuanyanSchemaRegistration(t *testing.T) {
 }
 
 func TestChuanyanMultiTopic(t *testing.T) {
-	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second?image=no")
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second")
 
 	specs := testutil.CaptureGoRequests(t, func() error {
 		return target.Send("body", "title", notify.NotifyInfo)
@@ -195,7 +196,7 @@ func TestChuanyanMultiTopic(t *testing.T) {
 }
 
 func TestChuanyanMultiTopicAttachments(t *testing.T) {
-	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second?image=no")
+	target := newChuanyanTarget(t, "chuanyan://notify.example.com/first/second")
 	attachments := []notify.Attachment{
 		{Name: "a.txt", MIMEType: "text/plain", Data: []byte("bytes")},
 	}
