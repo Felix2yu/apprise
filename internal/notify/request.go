@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"io"
 	"net/http"
 	"strings"
 )
@@ -48,16 +49,52 @@ func SendRequest(spec RequestSpec) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return &HTTPStatusError{StatusCode: resp.StatusCode}
+		return &HTTPStatusError{StatusCode: resp.StatusCode, Body: responseSnippet(resp.Body)}
 	}
 
 	return nil
 }
 
+// errorBodyLimit bounds how much of a failed response is surfaced. Services such
+// as the chuanyan ingress explain rejections in the body; discarding it leaves
+// the user with a bare status code and no way to fix the request.
+const errorBodyLimit = 256
+
+func responseSnippet(body io.Reader) string {
+	raw, err := io.ReadAll(io.LimitReader(body, errorBodyLimit))
+	if err != nil {
+		return ""
+	}
+	return sanitizeSnippet(string(raw))
+}
+
+func sanitizeSnippet(value string) string {
+	value = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case r < 32:
+			return -1
+		default:
+			return r
+		}
+	}, value)
+	value = strings.TrimSpace(value)
+	if len(value) > errorBodyLimit {
+		value = value[:errorBodyLimit] + "..."
+	}
+	return value
+}
+
 type HTTPStatusError struct {
 	StatusCode int
+	Body       string
 }
 
 func (e *HTTPStatusError) Error() string {
-	return "unexpected status: " + http.StatusText(e.StatusCode)
+	message := "unexpected status: " + http.StatusText(e.StatusCode)
+	if e.Body != "" {
+		message += ": " + e.Body
+	}
+	return message
 }

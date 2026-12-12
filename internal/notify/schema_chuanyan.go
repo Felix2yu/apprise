@@ -64,20 +64,6 @@ func init() {
 					"required": false,
 					"type":     "float",
 				},
-				"delay": map[string]any{
-					"map_to":   "delay",
-					"name":     "Delay",
-					"private":  false,
-					"required": false,
-					"type":     "string",
-				},
-				"email": map[string]any{
-					"map_to":   "email",
-					"name":     "Email",
-					"private":  false,
-					"required": false,
-					"type":     "string",
-				},
 				"emojis": map[string]any{
 					"default":  false,
 					"map_to":   "emojis",
@@ -104,21 +90,12 @@ func init() {
 					"values":    []any{"html", "markdown", "text"},
 				},
 				"image": map[string]any{
-					"default":  true,
+					"default":  false,
 					"map_to":   "include_image",
 					"name":     "Include Image",
 					"private":  false,
 					"required": false,
 					"type":     "bool",
-				},
-				"mode": map[string]any{
-					"default":  "private",
-					"map_to":   "mode",
-					"name":     "Mode",
-					"private":  false,
-					"required": false,
-					"type":     "choice:string",
-					"values":   []any{"cloud", "private"},
 				},
 				"optional": map[string]any{
 					"default":  false,
