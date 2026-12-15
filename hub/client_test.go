@@ -135,6 +135,110 @@ func TestSubscribeReplaysAndReconnectsWithLastEventID(t *testing.T) {
 	}
 }
 
+func TestControlEventsGoToEventsChannelNotMessages(t *testing.T) {
+	var served atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		if served.Add(1) == 1 {
+			fmt.Fprint(w, "event: open\ndata: {\"protocol\":1}\n\n")
+			fmt.Fprint(w, "id: m1\nevent: message\ndata: {\"id\":\"m1\",\"topic\":\"hub\",\"kind\":\"event\",\"event\":\"message\",\"message\":\"hi\"}\n\n")
+			fmt.Fprint(w, "id: c1\nevent: message\ndata: {\"id\":\"c1\",\"topic\":\"hub\",\"event\":\"message_clear\",\"sequence_id\":\"s1\"}\n\n")
+			fmt.Fprint(w, "id: c2\nevent: message\ndata: {\"id\":\"c2\",\"topic\":\"hub\",\"event\":\"message_unread\",\"sequence_id\":\"s1\"}\n\n")
+			fmt.Fprint(w, "id: c3\nevent: message\ndata: {\"id\":\"c3\",\"topic\":\"hub\",\"event\":\"message_update\",\"state\":\"pinned\",\"sequence_id\":\"s1\"}\n\n")
+		}
+		time.Sleep(150 * time.Millisecond)
+	}))
+	defer server.Close()
+
+	client, _ := hub.New(server.URL, "tk_test")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	subscription, err := client.Subscribe(ctx, "hub", hub.SubscribeOptions{ReconnectBackoff: 50 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var messages, events []hub.Message
+	deadline := time.After(3 * time.Second)
+	for len(messages) < 1 || len(events) < 3 {
+		select {
+		case message := <-subscription.Messages:
+			messages = append(messages, message)
+		case event := <-subscription.Events:
+			events = append(events, event)
+		case <-deadline:
+			t.Fatalf("订阅超时：messages=%d events=%d", len(messages), len(events))
+		}
+	}
+	if messages[0].ID != "m1" {
+		t.Fatalf("Messages 应只含普通消息，得到 %v", messages[0].ID)
+	}
+	// 控制事件不能混进 Messages。
+	time.Sleep(200 * time.Millisecond)
+	select {
+	case extra := <-subscription.Messages:
+		t.Fatalf("控制事件不该进 Messages，收到 %+v", extra)
+	default:
+	}
+
+	got := []string{events[0].Event, events[1].Event, events[2].Event}
+	want := []string{"message_clear", "message_unread", "message_update"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("控制事件顺序异常: %v", got)
+	}
+	if events[2].State != "pinned" {
+		t.Fatalf("message_update 应带 state=pinned，得到 %q", events[2].State)
+	}
+}
+
+func TestControlEventDoesNotPoisonLastEventID(t *testing.T) {
+	var requests atomic.Int64
+	var sawLastEventID atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count := requests.Add(1)
+		if last := r.Header.Get("Last-Event-ID"); last != "" {
+			sawLastEventID.Store(last)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		if count == 1 {
+			fmt.Fprint(w, "event: open\ndata: {\"protocol\":1}\n\n")
+			fmt.Fprint(w, "id: m1\nevent: message\ndata: {\"id\":\"m1\",\"topic\":\"hub\",\"kind\":\"event\",\"event\":\"message\"}\n\n")
+			// 控制事件的 id 是广播 id，服务端按它查不到序号：一旦被当成游标，
+			// 重连会退化成"只推实时"，断线窗口的消息静默丢失。
+			fmt.Fprint(w, "id: c1\nevent: message\ndata: {\"id\":\"c1\",\"topic\":\"hub\",\"event\":\"message_clear\",\"sequence_id\":\"m1\"}\n\n")
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			return
+		}
+		fmt.Fprint(w, "id: m2\nevent: message\ndata: {\"id\":\"m2\",\"topic\":\"hub\",\"kind\":\"event\",\"event\":\"message\"}\n\n")
+		time.Sleep(200 * time.Millisecond)
+	}))
+	defer server.Close()
+
+	client, _ := hub.New(server.URL, "tk_test")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	subscription, err := client.Subscribe(ctx, "hub", hub.SubscribeOptions{ReconnectBackoff: 20 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.After(4 * time.Second)
+	for requests.Load() < 2 {
+		select {
+		case <-subscription.Messages:
+		case <-deadline:
+			t.Fatalf("订阅没有重连，请求次数 %d", requests.Load())
+		}
+	}
+	if last, _ := sawLastEventID.Load().(string); last != "m1" {
+		t.Fatalf("重连应带 Last-Event-ID=m1，得到 %q", last)
+	}
+}
+
 func TestRequestWaitsForCorrelatedReply(t *testing.T) {
 	frames := make(chan string, 4)
 	var correlationSeen atomic.Value

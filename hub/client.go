@@ -42,9 +42,14 @@ func (e *APIError) Error() string {
 
 // Message 是中枢消息的线协议形状。
 type Message struct {
-	ID            string   `json:"id"`
-	Topic         string   `json:"topic"`
-	Kind          string   `json:"kind"`
+	ID    string `json:"id"`
+	Topic string `json:"topic"`
+	Kind  string `json:"kind"`
+	// Event 区分普通消息与状态控制事件。空或 "message" 是普通消息；其余
+	// （message_clear 已读、message_unread 取消已读、message_update 钉住/归档、
+	// message_delete 删除）是服务端广播的状态变更，只出现在订阅流里。
+	Event         string   `json:"event,omitempty"`
+	State         string   `json:"state,omitempty"`
 	SequenceID    string   `json:"sequence_id,omitempty"`
 	Title         string   `json:"title,omitempty"`
 	Message       string   `json:"message,omitempty"`
@@ -55,6 +60,11 @@ type Message struct {
 	Click         string   `json:"click,omitempty"`
 	Time          int64    `json:"time"`
 	Cursor        int64    `json:"cursor,omitempty"`
+}
+
+// IsControl 判断是否为状态控制事件（而非一条新消息）。
+func (m Message) IsControl() bool {
+	return m.Event != "" && m.Event != "message"
 }
 
 // PublishInput 描述一次发布。Payload 与 Message 互斥。
@@ -297,8 +307,15 @@ func validKey(key string) bool {
 
 // Subscription 是持续的订阅流；关闭时取消上下文即可。
 type Subscription struct {
+	// Messages 只出普通消息（新发布的事件、状态、命令、回执）。
 	Messages chan Message
-	Errors   chan error
+	// Events 出状态控制事件（已读 / 取消已读 / 钉住 / 归档 / 删除）。它们与普通
+	// 消息共用 `event: message` 帧、靠 data 里的 event 字段区分，且没有可续传的
+	// 序号——不要拿它们的 id 当 Last-Event-ID。
+	//
+	// 不消费这个通道不会阻塞订阅：缓冲满后新事件被丢弃，订阅继续。
+	Events chan Message
+	Errors chan error
 
 	opened     chan struct{}
 	openedOnce sync.Once
@@ -325,12 +342,14 @@ type RequestOptions struct {
 
 // Subscribe 订阅主题：先回放 since 之后的消息，再持续推送。
 // 断线后自动携带 Last-Event-ID 重连；极小概率的重复由客户端按 ID 去重。
+// 普通消息进 Messages，状态控制事件进 Events，两者不会混流。
 func (c *Client) Subscribe(ctx context.Context, topic string, options SubscribeOptions) (*Subscription, error) {
 	if !validTopic(topic) {
 		return nil, errors.New("hub: invalid topic")
 	}
 	subscription := &Subscription{
 		Messages: make(chan Message, 64),
+		Events:   make(chan Message, 32),
 		Errors:   make(chan error, 8),
 		opened:   make(chan struct{}),
 	}
@@ -346,6 +365,7 @@ func (c *Client) Subscribe(ctx context.Context, topic string, options SubscribeO
 
 func (c *Client) runSubscription(ctx context.Context, topic string, options SubscribeOptions, subscription *Subscription) {
 	defer close(subscription.Messages)
+	defer close(subscription.Events)
 	since := options.Since
 	lastID := ""
 	seen := newRecentSet(4096)
@@ -431,6 +451,17 @@ func (c *Client) consumeStream(ctx context.Context, response *http.Response, sub
 			if event == "message" {
 				var message Message
 				if err := json.Unmarshal([]byte(payload), &message); err != nil {
+					continue
+				}
+				// 状态控制事件与普通消息共用 `event: message` 帧，靠 data 里的 event
+				// 字段区分。它们没有可续传的序号，id 是新生成的广播 id：一旦拿它更新
+				// lastID，重连时服务端按 id 查不到序号，会退化成"只推实时"，断线窗口
+				// 的消息就静默丢了。所以这里既不更新 lastID，也不进 Messages。
+				if message.IsControl() {
+					select {
+					case subscription.Events <- message:
+					default:
+					}
 					continue
 				}
 				messageID := message.ID
