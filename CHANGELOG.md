@@ -3,6 +3,28 @@
 This project maintains its own release version. Compatibility with upstream
 `caronc/apprise` releases is tracked separately via
 `internal/version.UpstreamVersion`.
+
+## 0.1.0 (2026-12-15)
+
+First release on this fork's own version line. Upstream compatibility remains
+tracked separately via `internal/version.UpstreamVersion` (currently 2.1.0).
+
+### Features
+
+- add chuanyan:// notification protocol
+- add chuanyan hub client
+- distinct subscription state-control events to avoid broadcast IDs polluting Last-Event-ID
+
+### Fixes
+
+- harden chuanyan delivery against silent message loss
+
+### Internal
+
+- cover chuanyan multi-topic, rejected options and golden contract
+- cover hub client, subscriptions and the trimmed chuanyan schema
+- drop ntfy icon options from the chuanyan target
+
 ## 0.4.1 (2026-11-25)
 
 ### Features
