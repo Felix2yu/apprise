@@ -4,12 +4,12 @@ This project follows upstream release versions with a fork revision suffix
 (`X.Y.Z-N`, e.g. `0.4.3-1`). Compatibility with upstream `caronc/apprise`
 releases is tracked separately via `internal/version.UpstreamVersion`.
 
-## Unreleased
+## 0.4.3-1 (2026-12-30)
 
 ### Internal
 
 - adopt upstream-following version numbering (`X.Y.Z-N`)
-- merge upstream release v0.4.3
+- merge upstream release v0.4.3 (WxPusher acknowledgment fix and dependency updates)
 
 ## 0.4.3 (2026-12-29)
 
