@@ -34,7 +34,7 @@ apprise-go is a Go port of [Apprise](https://github.com/caronc/apprise) by Chris
 
 ## Upstream compatibility
 
-This port targets Apprise **2.4.0**. The Go package has its own release version.
+This port targets Apprise **2.4.0**. The Go package version follows upstream `unraid/apprise-go` releases with a fork revision suffix (`X.Y.Z-N`).
 The parity workflow compares schemas, URL validation, complete request sequences,
 formatting and retry behavior against that pinned Python reference.
 
@@ -188,7 +188,7 @@ Each release includes:
 
 ### Versioning
 
-This project maintains its own semantic versioning independent of upstream Apprise. Compatibility with the upstream `caronc/apprise` project is tracked via `internal/version.UpstreamVersion`.
+This project follows the upstream `unraid/apprise-go` release version with a fork revision suffix (`X.Y.Z-N`, for example `0.4.3-1`): `X.Y.Z` tracks the upstream release and `N` counts this fork's revisions on top of it, resetting to `1` when upstream publishes a new version. Compatibility with the upstream `caronc/apprise` project is tracked via `internal/version.UpstreamVersion`.
 
 ### Changelog
 

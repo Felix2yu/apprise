@@ -1,8 +1,26 @@
 # Changelog for apprise-go
 
-This project maintains its own release version. Compatibility with upstream
-`caronc/apprise` releases is tracked separately via
-`internal/version.UpstreamVersion`.
+This project follows upstream release versions with a fork revision suffix
+(`X.Y.Z-N`, e.g. `0.4.3-1`). Compatibility with upstream `caronc/apprise`
+releases is tracked separately via `internal/version.UpstreamVersion`.
+
+## Unreleased
+
+### Internal
+
+- adopt upstream-following version numbering (`X.Y.Z-N`)
+- merge upstream release v0.4.3
+
+## 0.4.3 (2026-12-29)
+
+### Fixes
+
+- update module github.com/coder/websocket to v1.8.17 (#147)
+- update module github.com/decred/dcrd/dcrec/secp256k1/v4 to v4.4.1 (#148)
+- update module golang.org/x/crypto to v0.62.0 (#135)
+- update fiatjaf.com/nostr digest to 8f05cbe (#150)
+- update github.com/gomarkdown/markdown digest to 2fb8428 (#134)
+- check WxPusher acknowledgments before reporting success (#153)
 
 ## 0.1.0 (2026-12-15)
 
