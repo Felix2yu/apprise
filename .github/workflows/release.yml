@@ -88,6 +88,20 @@ jobs:
           fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null
 
+      - name: Check signing secrets
+        id: signing
+        env:
+          APPLE_BUILD_CERTIFICATE_BASE64: ${{ secrets.APPLE_BUILD_CERTIFICATE_BASE64 }}
+          APPLE_BUILD_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_BUILD_CERTIFICATE_PASSWORD }}
+          APPLE_APP_STORE_CONNECT_KEY_JSON: ${{ secrets.APPLE_APP_STORE_CONNECT_KEY_JSON }}
+        run: |
+          if [[ -n "$APPLE_BUILD_CERTIFICATE_BASE64" && -n "$APPLE_BUILD_CERTIFICATE_PASSWORD" && -n "$APPLE_APP_STORE_CONNECT_KEY_JSON" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Apple signing secrets missing; producing unsigned darwin binaries"
+          fi
+
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
         with:
@@ -111,7 +125,7 @@ jobs:
           go build -trimpath -ldflags "-s -w" -o "dist/${OUTPUT_NAME}" ./cmd/apprise
 
       - name: Write signing certificate
-        if: matrix.notarize
+        if: matrix.notarize && steps.signing.outputs.enabled == 'true'
         env:
           APPLE_BUILD_CERTIFICATE_BASE64: ${{ secrets.APPLE_BUILD_CERTIFICATE_BASE64 }}
         run: |
@@ -119,7 +133,7 @@ jobs:
           chmod 600 apple_codesign.p12
 
       - name: Write App Store Connect API key
-        if: matrix.notarize
+        if: matrix.notarize && steps.signing.outputs.enabled == 'true'
         env:
           APP_STORE_CONNECT_KEY_JSON: ${{ secrets.APPLE_APP_STORE_CONNECT_KEY_JSON }}
         run: |
@@ -137,7 +151,7 @@ jobs:
           echo "output_name=${OUTPUT_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Sign darwin binary
-        if: matrix.notarize
+        if: matrix.notarize && steps.signing.outputs.enabled == 'true'
         uses: indygreg/apple-code-sign-action@v1.2
         with:
           input_path: dist/${{ steps.set-output-name.outputs.output_name }}
@@ -147,13 +161,13 @@ jobs:
           notarize: false
 
       - name: Zip darwin binary
-        if: matrix.notarize
+        if: matrix.notarize && steps.signing.outputs.enabled == 'true'
         run: |
           zip -j "dist/${{ steps.set-output-name.outputs.output_name }}.zip" \
             "dist/${{ steps.set-output-name.outputs.output_name }}"
 
       - name: Notarize darwin zip
-        if: matrix.notarize
+        if: matrix.notarize && steps.signing.outputs.enabled == 'true'
         uses: indygreg/apple-code-sign-action@v1.2
         with:
           input_path: dist/${{ steps.set-output-name.outputs.output_name }}.zip
@@ -170,7 +184,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           OUTPUT_NAME: ${{ steps.set-output-name.outputs.output_name }}
-          NOTARIZED: ${{ matrix.notarize }}
+          NOTARIZED: ${{ matrix.notarize && steps.signing.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           if [[ "$NOTARIZED" == "true" ]]; then
