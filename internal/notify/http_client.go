@@ -105,6 +105,16 @@ func httpClientForOptions(options httpOptions) *http.Client {
 	if client, ok := clientCache[key]; ok {
 		return clientWithDeadline(client, deadline)
 	}
+	// 缓存按 URL 上的超时/重定向参数分键，参数组合可能来自外部配置；
+	// 达到上限时整体淘汰并关闭空闲连接，避免旧 Transport 常驻。
+	if len(clientCache) >= clientCacheLimit {
+		for k, c := range clientCache {
+			if t, ok := c.Transport.(*http.Transport); ok {
+				t.CloseIdleConnections()
+			}
+			delete(clientCache, k)
+		}
+	}
 
 	transport := base.Clone()
 	transport.DialContext = (&net.Dialer{
@@ -132,6 +142,8 @@ type clientKey struct {
 	options httpOptions
 	base    *http.Transport
 }
+
+const clientCacheLimit = 64
 
 var (
 	clientCacheMu sync.Mutex

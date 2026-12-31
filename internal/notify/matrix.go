@@ -1117,12 +1117,13 @@ func matrixSendWithClient(spec RequestSpec, client *http.Client, bound int64) (i
 	}
 	defer resp.Body.Close()
 
-	var reader io.Reader = resp.Body
-	if bound > 0 {
-		reader = io.LimitReader(resp.Body, bound+1)
+	limit := bound
+	if limit <= 0 {
+		// 未指定上限时也给一个兜底，避免异常响应把整段内容读进内存。
+		limit = 8 << 20
 	}
-	data, err := io.ReadAll(reader)
-	if bound > 0 && int64(len(data)) > bound {
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if int64(len(data)) > limit {
 		return resp.StatusCode, map[string]any{}, fmt.Errorf("matrix response exceeds limit")
 	}
 	if err != nil {

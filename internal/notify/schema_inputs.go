@@ -6,7 +6,44 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
+
+var (
+	schemaRegexMu    sync.Mutex
+	schemaRegexCache = make(map[string]*regexp.Regexp)
+)
+
+const schemaRegexCacheLimit = 256
+
+// compileSchemaRegex 缓存动态拼出的正则：输入切分与段匹配每次调用都拼 pattern，
+// 不缓存会反复 regexp.Compile。
+func compileSchemaRegex(pattern string) (*regexp.Regexp, error) {
+	schemaRegexMu.Lock()
+	if re, ok := schemaRegexCache[pattern]; ok {
+		schemaRegexMu.Unlock()
+		return re, nil
+	}
+	schemaRegexMu.Unlock()
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+	schemaRegexMu.Lock()
+	if len(schemaRegexCache) < schemaRegexCacheLimit {
+		schemaRegexCache[pattern] = re
+	}
+	schemaRegexMu.Unlock()
+	return re, nil
+}
+
+func mustSchemaRegex(pattern string) *regexp.Regexp {
+	re, err := compileSchemaRegex(pattern)
+	if err != nil {
+		panic(err)
+	}
+	return re
+}
 
 type SchemaInputs struct {
 	Values  map[string]SchemaValue
@@ -798,7 +835,7 @@ func splitByDelims(raw string, delims []string) []string {
 		return []string{trimmed}
 	}
 	pattern := buildDelimRegex(delims)
-	re := regexp.MustCompile(pattern)
+	re := mustSchemaRegex(pattern)
 	parts := re.Split(trimmed, -1)
 	values := make([]string, 0, len(parts))
 	for _, part := range parts {
@@ -1441,7 +1478,7 @@ func buildSegmentRegex(pattern []segmentPart, specs map[string]map[string]any) (
 	if caseInsensitive {
 		patternStr = "(?i)" + patternStr
 	}
-	compiled, err := regexp.Compile("^" + patternStr + "$")
+	compiled, err := compileSchemaRegex("^" + patternStr + "$")
 	if err != nil {
 		return nil, nil, false
 	}

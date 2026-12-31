@@ -399,7 +399,7 @@ func sendSlackUpload(spec RequestSpec) error {
 		return err
 	}
 	defer response.Body.Close()
-	data, err := io.ReadAll(response.Body)
+	data, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
 	if err != nil {
 		return err
 	}

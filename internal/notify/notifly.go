@@ -98,7 +98,7 @@ func (target *NotiflyTarget) sendSubscriber(subscriber string, payload map[strin
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
 		return &HTTPStatusError{StatusCode: response.StatusCode}
 	}
-	content, err := io.ReadAll(response.Body)
+	content, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
 		return fmt.Errorf("read Notifly delivery response: %w", err)
 	}

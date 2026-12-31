@@ -19,6 +19,9 @@ import (
 	"time"
 )
 
+// fcmOAuthHTTPClient 复用连接池，取 OAuth token 不再每次新建 client。
+var fcmOAuthHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 const (
 	fcmOAuthScope         = "https://www.googleapis.com/auth/firebase.messaging"
 	fcmOAuthTokenURL      = "https://oauth2.googleapis.com/token"
@@ -150,14 +153,14 @@ func fetchFCMAccessToken(account *fcmServiceAccount) (string, error) {
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("User-Agent", "Apprise")
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := fcmOAuthHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return "", err
 	}

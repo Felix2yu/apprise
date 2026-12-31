@@ -428,7 +428,7 @@ func (t *SimplePushTarget) upload(id string, blob []byte) error {
 		if response.StatusCode != 200 && response.StatusCode != 201 && response.StatusCode != 204 {
 			return nil, &HTTPStatusError{StatusCode: response.StatusCode}
 		}
-		return io.ReadAll(response.Body)
+		return io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	}
 	perform := func() error {
 		data, err := step("upload-url")
